@@ -12,12 +12,34 @@
     </div>
   </section>
 
-  <section class="av-section wrap" aria-labelledby="av-looks-title">
+  <section class="av-section wrap" aria-labelledby="av-shoot-title">
     <div class="av-section-head">
-      <div><h2 id="av-looks-title">Одна коробка. 25 сочетаний.</h2><p>Подборки из украшений адвента. Нажмите на украшение, чтобы рассмотреть его крупнее.</p></div>
+      <div><h2 id="av-shoot-title">Украшения в ваших образах</h2><p>Рассмотрите детали и найдите своё сочетание. Листайте фотографии и открывайте украшения под кадром.</p></div>
+      <div class="av-controls"><button type="button" data-shoot-step="-1" aria-label="Предыдущее фото">‹</button><span id="av-shoot-count" aria-live="polite">1 / 9</span><button type="button" data-shoot-step="1" aria-label="Следующее фото">›</button></div>
+    </div>
+    <div class="av-shoot" id="av-shoot" tabindex="0" aria-label="Фотографии украшений на модели"></div>
+    <p class="av-shoot-note">В съёмке использованы и дополнительные украшения MEMORIA. В адвент входят только 12 позиций из раздела «Что за окошками».</p>
+  </section>
+
+  <section class="av-section wrap" aria-labelledby="av-film-title">
+    <div class="av-film-layout">
+      <div class="av-film">
+        <video id="av-video" preload="none" playsinline controls poster="/img/advent/editorial/video-poster.webp" data-src="/media/advent.mp4" aria-label="Видео адвент-календаря MEMORIA"></video>
+        <button class="av-play" id="av-video-play" type="button" aria-label="Смотреть видео адвента"><span aria-hidden="true">▶</span>Смотреть видео<span class="av-play-time">14 секунд</span></button>
+      </div>
+      <div><p class="av-kicker">Предвкушение праздника</p><h2 id="av-film-title">Маленький сюрприз<br>каждый день</h2><p>Красная коробка, двенадцать окошек и украшения, которые хочется примерить сразу.</p></div>
+    </div>
+  </section>
+
+  <section class="av-section wrap" aria-labelledby="av-looks-title">
+    <details class="av-combinations">
+      <summary id="av-looks-title">Ещё идеи: 25 сочетаний из адвента</summary>
+    <div class="av-section-head">
+      <div><p>Подборки из украшений адвента. Нажмите на украшение, чтобы рассмотреть его крупнее.</p></div>
       <div class="av-controls"><button type="button" data-look-step="-1" aria-label="Предыдущее сочетание">‹</button><span id="av-look-count" aria-live="polite">1 / 25</span><button type="button" data-look-step="1" aria-label="Следующее сочетание">›</button></div>
     </div>
     <div class="av-looks" id="av-looks" tabindex="0" aria-label="Сочетания украшений адвента"></div>
+    </details>
   </section>
 
   <section class="av-section wrap" id="av-contents" aria-labelledby="av-contents-title">
@@ -31,7 +53,7 @@
 
   <section class="av-section wrap" aria-labelledby="av-value-title">
     <div class="av-value">
-      <img src="/img/advent/1636.webp" width="1080" height="1620" alt="Подарочная коробка адвента MEMORIA" loading="lazy" decoding="async">
+      <img src="/img/advent/editorial/1629.webp" width="1200" height="1800" alt="Красная подарочная коробка адвента MEMORIA с золотистым узором" loading="lazy" decoding="async">
       <div>
         <h2 id="av-value-title">Собрать гардероб целиком</h2>
         <dl class="av-totals"><div><dt>12 украшений по отдельности</dt><dd id="av-retail">20 850 ₽</dd></div><div class="av-total"><dt>Адвент-календарь</dt><dd>12 990 ₽</dd></div><div><dt>Ваша выгода</dt><dd id="av-saving">7 860 ₽</dd></div></dl>

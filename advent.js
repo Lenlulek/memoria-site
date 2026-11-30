@@ -23,6 +23,65 @@ const adventRetail = adventProducts.reduce((total, item) => total + item.price, 
 document.getElementById("av-retail").textContent = adventMoney(adventRetail);
 document.getElementById("av-saving").textContent = adventMoney(adventRetail - adventPrice);
 
+const adventShoot = [
+  ["1504", "Круглые фианиты в золотистом обрамлении", ["009", "029", "041"]],
+  ["1508", "Браслет с круглым фианитом", ["041"]],
+  ["1756", "Серьги с голубем", ["034"]],
+  ["1914", "Солнце и Луна в двух оттенках металла", ["016"]],
+  ["1922", "Солнце и Луна с серьгами-кольцами", ["016", "095"]],
+  ["1890", "Серебристые серьги с подвеской", ["095"]],
+  ["2112", "Серебристый комплект к белому жакету", ["027", "095", "046", "099"]],
+  ["2109", "Многослойная цепь, браслет и кольцо", ["027", "046", "099"]],
+  ["2035", "Серебристые акценты на каждый день", ["027", "095", "046", "099"]]
+];
+const adventShootTrack = document.getElementById("av-shoot");
+adventShootTrack.innerHTML = adventShoot.map(([photo, title, codes], index) =>
+  `<figure class="av-shoot-card"><button class="av-photo-button" type="button" data-advent-photo="${index}" aria-label="Открыть фото: ${title}"><img src="/img/advent/editorial/${photo}.webp" alt="${title}" width="1200" height="1800" loading="lazy" decoding="async"></button><figcaption><h3>${title}</h3><div class="av-shoot-products">${codes.map(code => `<button type="button" data-advent-product="MEM-${code}">${adventBySku["MEM-" + code].name}</button>`).join("")}</div></figcaption></figure>`
+).join("");
+let adventShootIndex = 0;
+function updateAdventShoot() {
+  const slides = [...adventShootTrack.children];
+  const origin = slides[0].offsetLeft;
+  adventShootIndex = slides.reduce((nearest, slide, index) => Math.abs(slide.offsetLeft - origin - adventShootTrack.scrollLeft) < Math.abs(slides[nearest].offsetLeft - origin - adventShootTrack.scrollLeft) ? index : nearest, 0);
+  const end = Math.min(slides.length, adventShootIndex + Math.max(1, Math.round(adventShootTrack.clientWidth / slides[0].offsetWidth)));
+  document.getElementById("av-shoot-count").textContent = `${adventShootIndex + 1}${end > adventShootIndex + 1 ? "–" + end : ""} / ${slides.length}`;
+  document.querySelector('[data-shoot-step="-1"]').disabled = adventShootTrack.scrollLeft < 2;
+  document.querySelector('[data-shoot-step="1"]').disabled = adventShootTrack.scrollLeft + adventShootTrack.clientWidth >= adventShootTrack.scrollWidth - 2;
+}
+adventShootTrack.addEventListener("scroll", updateAdventShoot, { passive: true });
+document.querySelectorAll("[data-shoot-step]").forEach(button => button.addEventListener("click", () => {
+  const left = adventShootTrack.scrollLeft + Number(button.dataset.shootStep) * (adventShootTrack.children[0].offsetWidth + parseFloat(getComputedStyle(adventShootTrack).gap));
+  adventShootTrack.scrollTo({ left, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+}));
+window.addEventListener("resize", updateAdventShoot);
+updateAdventShoot();
+
+const adventLightbox = document.createElement("dialog");
+adventLightbox.className = "av-lightbox";
+adventLightbox.setAttribute("aria-label", "Фотография украшений на модели");
+adventLightbox.innerHTML = '<button class="av-lightbox-close" type="button" aria-label="Закрыть фото">×</button><img alt=""><p></p>';
+document.body.append(adventLightbox);
+adventLightbox.querySelector("button").addEventListener("click", () => adventLightbox.close());
+adventLightbox.addEventListener("click", event => { if (event.target === adventLightbox) adventLightbox.close(); });
+adventShootTrack.addEventListener("click", event => {
+  const button = event.target.closest("[data-advent-photo]");
+  if (!button) return;
+  const [photo, title] = adventShoot[Number(button.dataset.adventPhoto)];
+  adventLightbox.querySelector("img").src = `/img/advent/editorial/${photo}.webp`;
+  adventLightbox.querySelector("img").alt = title;
+  adventLightbox.querySelector("p").textContent = title;
+  adventLightbox.showModal();
+});
+
+const adventVideo = document.getElementById("av-video");
+const adventPlay = document.getElementById("av-video-play");
+adventPlay.addEventListener("click", async () => {
+  adventVideo.src = adventVideo.dataset.src;
+  adventPlay.hidden = true;
+  try { await adventVideo.play(); }
+  catch { adventPlay.hidden = false; }
+});
+
 function adventPhoto(item, caption = "") {
   return `<button class="av-photo-button" type="button" data-advent-product="${item.sku}" aria-label="Рассмотреть: ${item.name}"><img src="/${item.th || item.photos[0]}" alt="${item.name}" loading="lazy" decoding="async" width="600" height="800">${caption ? `<span>${caption}</span>` : ""}</button>`;
 }
@@ -66,6 +125,7 @@ adventTrack.innerHTML = adventLooks.map(([name, ...codes]) =>
 ).join("");
 let adventLookIndex = 0;
 function updateAdventPosition() {
+  if (!adventTrack.clientWidth) return;
   const slides = [...adventTrack.children];
   const origin = slides[0].offsetLeft;
   adventLookIndex = slides.reduce((nearest, slide, index) =>
@@ -81,6 +141,7 @@ document.querySelectorAll("[data-look-step]").forEach(button => button.addEventL
   adventTrack.scrollTo({ left, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
 }));
 window.addEventListener("resize", updateAdventPosition);
+document.querySelector(".av-combinations").addEventListener("toggle", updateAdventPosition);
 updateAdventPosition();
 let adventPhotoTrigger;
 document.querySelector(".av-page").addEventListener("click", event => {
