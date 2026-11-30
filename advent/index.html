@@ -405,7 +405,7 @@ footer .sup{color:var(--muted);font-size:14px;margin:0 0 12px;max-width:24em}
 </style>
 <meta name="description" content="Рождественский адвент MEMORIA. 12 украшений за 12 990 ₽, 25 сочетаний, фотографии и полный состав.">
 <link rel="canonical" href="https://memoria-jewelry.ru/advent/">
-<link rel="stylesheet" href="/advent.css?v=4">
+<link rel="stylesheet" href="/advent.css?v=5">
 </head>
 <body>
 
@@ -448,10 +448,9 @@ footer .sup{color:var(--muted);font-size:14px;margin:0 0 12px;max-width:24em}
       <h1 id="av-title">Двенадцать дней<br>в ожидании чуда</h1>
       <p class="av-tagline">12 украшений · 25 сочетаний<br>для будней и праздников</p>
       <p>Проведите предрождественские дни вместе с MEMORIA. Пусть каждое утро начинается с маленького сюрприза: за новым окошком вас ждёт украшение. Сегодня — тонкая цепочка к любимому свитеру, завтра — серьги и кольцо к праздничному платью. Так окошко за окошком вы соберёте свой ювелирный гардероб.</p>
-      <div class="av-price-comparison" aria-label="Стоимость адвента и ваша выгода">
-        <p class="av-price-before"><s data-advent-retail>20 850 ₽</s><span>12 украшений по отдельности</span></p>
-        <p class="av-price"><strong>12 990 ₽</strong><span>12 украшений в адвент-календаре</span></p>
-        <p class="av-price-saving">Ваша выгода — <strong data-advent-saving>7 860 ₽</strong><span><strong data-advent-percent>≈38%</strong> от стоимости украшений по отдельности</span></p>
+      <div class="av-price-comparison" aria-label="Стоимость адвента">
+        <p class="av-price-before"><s data-advent-retail>20 850 ₽</s><span>12 украшений<br>при покупке отдельно</span></p>
+        <p class="av-price"><span class="av-price-line"><strong>12 990 ₽</strong><span class="av-discount" data-advent-percent aria-label="Выгода около 38% от стоимости украшений по отдельности">−38%</span></span><span>12 украшений в адвент-календаре</span></p>
       </div>
       <button class="btn" type="button" data-advent-preorder>Сделать предзаказ</button>
       <a class="av-text-link" href="/advent/#av-contents">Посмотреть наполнение</a>
@@ -492,7 +491,10 @@ footer .sup{color:var(--muted);font-size:14px;margin:0 0 12px;max-width:24em}
       <img src="/img/advent/editorial/1629.webp" width="1200" height="1800" alt="Красная подарочная коробка адвента MEMORIA с золотистым узором" loading="lazy" decoding="async">
       <div>
         <h2 id="av-value-title">Собрать гардероб целиком</h2>
-        <dl class="av-totals"><div><dt>12 украшений по отдельности</dt><dd><s data-advent-retail>20 850 ₽</s></dd></div><div class="av-total"><dt>Адвент-календарь</dt><dd>12 990 ₽</dd></div><div><dt>Ваша выгода</dt><dd><span data-advent-saving>7 860 ₽</span><small class="av-saving-percent" data-advent-percent>≈38%</small></dd></div></dl>
+        <div class="av-price-comparison" aria-label="Стоимость адвента">
+          <p class="av-price-before"><s data-advent-retail>20 850 ₽</s><span>12 украшений<br>при покупке отдельно</span></p>
+          <p class="av-price"><span class="av-price-line"><strong>12 990 ₽</strong><span class="av-discount" data-advent-percent aria-label="Выгода около 38% от стоимости украшений по отдельности">−38%</span></span><span>12 украшений в адвент-календаре</span></p>
+        </div>
         <p>Все двенадцать украшений — в красной подарочной коробке с отдельным окошком для каждого дня.</p>
         <button class="btn" type="button" data-advent-preorder>Сделать предзаказ за 12 990 ₽</button>
       </div>
@@ -1129,6 +1131,6 @@ document.getElementById("pop-x").addEventListener("click",()=>{pop.hidden=true;p
 pop.addEventListener("click",e=>{if(e.target.closest("[data-gift]"))pop.hidden=true});
 </script>
 
-<script src="/advent.js?v=4"></script>
+<script src="/advent.js?v=5"></script>
 </body>
 </html>
