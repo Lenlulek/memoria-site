@@ -419,7 +419,7 @@ body:has(.advent-hero:not([hidden])) .orn{display:none}
     <a class="logo" href="/">__POM__MEMORIA</a>
     <nav aria-label="Разделы">
       <a href="/katalog/" data-nav="katalog">Каталог</a>
-      <a href="/kollekcii/" data-nav="kollekcii">Коллекции</a>
+      <a href="/advent/" data-nav="advent">Адвент</a><a href="/kollekcii/" data-nav="kollekcii">Коллекции</a>
       <a href="/sertifikaty/" data-nav="sertifikaty">Сертификаты</a>
       <a href="/o-brende/" data-nav="o-brende">О бренде</a>
       <a href="/dostavka/" data-nav="dostavka">Доставка и гарантия</a>
@@ -431,7 +431,7 @@ body:has(.advent-hero:not([hidden])) .orn{display:none}
     </div>
   </div>
   <nav class="mnav" aria-label="Разделы">
-    <a href="/katalog/" data-nav="katalog">Каталог</a><a href="/kollekcii/" data-nav="kollekcii">Коллекции</a><a href="/sertifikaty/" data-nav="sertifikaty">Сертификаты</a><a href="/o-brende/" data-nav="o-brende">О бренде</a><a href="/dostavka/" data-nav="dostavka">Доставка</a><a href="/voprosy/" data-nav="voprosy">Вопросы</a>
+    <a href="/katalog/" data-nav="katalog">Каталог</a><a href="/advent/" data-nav="advent">Адвент</a><a href="/kollekcii/" data-nav="kollekcii">Коллекции</a><a href="/sertifikaty/" data-nav="sertifikaty">Сертификаты</a><a href="/o-brende/" data-nav="o-brende">О бренде</a><a href="/dostavka/" data-nav="dostavka">Доставка</a><a href="/voprosy/" data-nav="voprosy">Вопросы</a>
   </nav>
 </header>
 
@@ -448,7 +448,7 @@ body:has(.advent-hero:not([hidden])) .orn{display:none}
   </section>
   <div class="advent-preorder" data-on="home">
     <p>Проведите предрождественские дни вместе с MEMORIA. Пусть каждое утро начинается с маленького сюрприза: за новым окошком вас ждёт украшение. Сегодня — тонкая цепочка к любимому свитеру, завтра — серьги и кольцо к праздничному платью. Так окошко за окошком вы соберёте свой ювелирный гардероб.</p>
-    <button class="btn" type="button" data-advent-preorder>Сделать предзаказ адвента</button>
+    <a class="btn" href="/advent/">Посмотреть адвент</a>
   </div>
   <section class="brand-intro wrap" data-on="home" aria-labelledby="brand-intro-title">
     <p class="script">Рай — это не про место. Это про состояние</p>
@@ -1069,7 +1069,8 @@ pop.addEventListener("click",e=>{if(e.target.closest("[data-gift]"))pop.hidden=t
 </script>
 
 <script>
-document.querySelector("[data-advent-preorder]").addEventListener("click", () => {
+document.addEventListener("click", event => {
+  if (!event.target.closest("[data-advent-preorder]")) return;
   const message = encodeURIComponent("Здравствуйте! Хочу сделать предзаказ адвент-календаря MEMORIA.");
   document.getElementById("ask").click();
   document.getElementById("sh-t").textContent = "Предзаказ адвента";
