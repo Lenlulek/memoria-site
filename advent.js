@@ -20,8 +20,11 @@ const adventProducts = adventContents.map(([sku, name]) => ({
 }));
 const adventBySku = Object.fromEntries(adventProducts.map(item => [item.sku, item]));
 const adventRetail = adventProducts.reduce((total, item) => total + item.price, 0);
-document.getElementById("av-retail").textContent = adventMoney(adventRetail);
-document.getElementById("av-saving").textContent = adventMoney(adventRetail - adventPrice);
+const adventSaving = adventRetail - adventPrice;
+const adventSavingPercent = Math.round(adventSaving / adventRetail * 100);
+document.querySelectorAll("[data-advent-retail]").forEach(element => { element.textContent = adventMoney(adventRetail); });
+document.querySelectorAll("[data-advent-saving]").forEach(element => { element.textContent = adventMoney(adventSaving); });
+document.querySelectorAll("[data-advent-percent]").forEach(element => { element.textContent = `≈${adventSavingPercent}%`; });
 
 const adventShoot = [
   ["1504", "Круглые фианиты в золотистом обрамлении", ["009", "029", "041"]],
