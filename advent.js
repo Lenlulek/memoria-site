@@ -13,7 +13,8 @@ const adventContents = [
   ["MEM-061", "Разомкнутое кольцо с двумя фианитами"],
   ["MEM-099", "Серебристое двойное кольцо-петля"]
 ];
-const adventPrice = 12990;
+const adventProduct = items.find(item => item.sku === "MEM-200");
+const adventPrice = adventProduct.price;
 const adventMoney = value => value.toLocaleString("ru-RU") + " ₽";
 const adventProducts = adventContents.map(([sku, name]) => ({
   ...items.find(item => item.sku === sku), name
@@ -150,13 +151,9 @@ document.querySelector(".av-combinations").addEventListener("toggle", updateAdve
 updateAdventPosition();
 let adventPhotoTrigger;
 document.querySelector(".av-page").addEventListener("click", event => {
-  if (event.target.closest("[data-advent-preorder]")) {
-    const message = encodeURIComponent("Здравствуйте! Хочу сделать предзаказ адвент-календаря MEMORIA за 12 990 ₽.");
-    document.getElementById("ask").click();
-    document.getElementById("sh-t").textContent = "Предзаказ адвента";
-    document.getElementById("sh-p").textContent = "Выберите мессенджер и отправьте нам сообщение. Мы подтвердим предзаказ и уточним условия.";
-    document.getElementById("sh-tg").href = "https://t.me/ellaMua?text=" + message;
-    document.getElementById("sh-wa").href = "https://wa.me/79266159309?text=" + message;
+  if (event.target.closest("[data-advent-buy]")) {
+    add(adventProduct.sku);
+    openCart();
     return;
   }
   const button = event.target.closest("[data-advent-product]");

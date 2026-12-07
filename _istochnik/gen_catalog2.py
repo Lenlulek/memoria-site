@@ -33,5 +33,7 @@ for r in rows:
   items.append(it)
 order={'neck':0,'ear':1,'ring':2,'br':3}
 items.sort(key=lambda x:(not x['hit'],x['photos'][0].endswith('-r.jpg'),order[x['t']],x['sku']))
+# Готовые наборы добавляются отдельно от строк отдельных украшений.
+items.extend(it for sku,it in old.items() if it.get('bundle') and not any(x['sku']==sku for x in items))
 json.dump(items,open('catalog.json','w'),ensure_ascii=False)
 print(len(items), sum(len(i['photos'])>1 for i in items), sum(i['new'] for i in items))

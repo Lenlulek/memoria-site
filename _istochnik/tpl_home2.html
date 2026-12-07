@@ -1070,15 +1070,3 @@ addEventListener("scroll",popScroll,{passive:true});
 document.getElementById("pop-x").addEventListener("click",()=>{pop.hidden=true;popMark()});
 pop.addEventListener("click",e=>{if(e.target.closest("[data-gift]"))pop.hidden=true});
 </script>
-
-<script>
-document.addEventListener("click", event => {
-  if (!event.target.closest("[data-advent-preorder]")) return;
-  const message = encodeURIComponent("Здравствуйте! Хочу сделать предзаказ адвент-календаря MEMORIA.");
-  document.getElementById("ask").click();
-  document.getElementById("sh-t").textContent = "Предзаказ адвента";
-  document.getElementById("sh-p").textContent = "Выберите мессенджер и отправьте нам сообщение. Мы подтвердим предзаказ и уточним условия.";
-  document.getElementById("sh-tg").href = "https://t.me/ellaMua?text=" + message;
-  document.getElementById("sh-wa").href = "https://wa.me/79266159309?text=" + message;
-});
-</script>

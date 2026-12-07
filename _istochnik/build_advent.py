@@ -14,6 +14,6 @@ page = re.sub(r'<meta property="og:url" content="[^"]*">', '<meta property="og:u
 page = re.sub(r'<meta property="og:image" content="[^"]*">', '<meta property="og:image" content="https://memoria-jewelry.ru/img/advent/1659.webp">', page)
 page = re.sub(r'<meta property="og:image:(?:width|height)"[^>]*>', '', page)
 page = page.replace('</head>', '<meta name="description" content="Рождественский адвент MEMORIA. 12 украшений за 12 990 ₽, 25 сочетаний, фотографии и полный состав.">\n<link rel="canonical" href="https://memoria-jewelry.ru/advent/">\n<link rel="stylesheet" href="/advent.css?v=5">\n</head>', 1)
-page = page.replace('</body>', '<script src="/advent.js?v=5"></script>\n</body>', 1)
+page = page.replace('</body>', '<script src="/advent.js?v=6"></script>\n</body>', 1)
 (ROOT / "advent").mkdir(exist_ok=True)
 (ROOT / "advent/index.html").write_text(page, encoding="utf-8")
