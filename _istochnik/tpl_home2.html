@@ -654,7 +654,7 @@ body:has(.advent-hero:not([hidden])) .orn{display:none}
       <h3 class="fg">Заказ и оплата</h3>
       <details><summary>Как оформить заказ?</summary><p>Добавьте украшения в корзину, укажите получателя, выберите доставку и оплатите. Если нужно что-то уточнить по заказу, мы с вами свяжемся.</p></details>
       <details><summary>Как оплатить?</summary><p>Онлайн на сайте банковской картой или по СБП. Доставка в пункты Ozon при оплате онлайн бесплатная по всей России. При доставке СДЭК с примеркой онлайн оплачивается только доставка 500 рублей, а украшения — при получении, после примерки.</p></details>
-      <details><summary>Есть ли скидка на первый заказ?</summary><p>Да, 10% по промокоду. <a href="#" data-gift>Получить промокод</a></p></details>
+      <details><summary>Есть ли скидка на первый заказ?</summary><p>Да, 10% по промокоду. Скидка не действует на адвент-календарь и подарочные сертификаты. <a href="#" data-gift>Получить промокод</a></p></details>
       <details><summary>Можно ли изменить или отменить заказ?</summary><p>Да, пока мы его не отправили. Напишите нам: <span class="msg"><a href="https://t.me/ellaMua" target="_blank" rel="noopener">Telegram</a><a href="https://max.ru/u/f9LHodD0cOLJbjJW50s3gQ6pSPGADmXaQOg_j6GRC2yzuB6oFlstFlAm5Cg" target="_blank" rel="noopener">MAX</a><a href="https://wa.me/79266159309" target="_blank" rel="noopener">WhatsApp</a></span></p></details>
       <h3 class="fg">Доставка</h3>
       <details><summary>Сколько стоит доставка?</summary><p>В пункты Ozon доставка бесплатная, она уже включена в цену. Доставка СДЭК с примеркой стоит 500 рублей.</p></details>
@@ -759,7 +759,7 @@ body:has(.advent-hero:not([hidden])) .orn{display:none}
 <div class="pop" id="pop" hidden role="dialog" aria-label="Скидка 10% на первый заказ">
   <button class="px" type="button" id="pop-x" aria-label="Закрыть">✕</button>
   <div class="pt">__POM__<b>−10% на первый заказ</b></div>
-  <p>Оставьте контакты — и сразу получите промокод на первый заказ. А в день рождения вас ждёт подарок 🤍 Без звонков и спама.</p>
+  <p>Оставьте контакты — и сразу получите промокод на первый заказ. А в день рождения вас ждёт подарок 🤍 Без звонков и спама. Скидка не действует на адвент-календарь и подарочные сертификаты.</p>
   <button class="btn" type="button" data-gift>Получить промокод</button>
 </div>
 <div class="toast" id="toast" hidden role="status"><span id="toast-t"></span><button type="button" id="toast-go">Открыть корзину</button></div>
@@ -888,7 +888,7 @@ function cartMsg(){
   const lines=cart.map((x,k)=>{const it=bySku[x.sku];return `${k+1}. ${it.cert?it.name:fullName(it)+" ("+it.sku+")"} — ${x.q} шт. × ${rub(it.price)}`});
   const sum=cart.reduce((a,x)=>a+x.q*bySku[x.sku].price,0);
   const tr=PAY&&(dl.way==="try"||cert)?`\n\nПолучение: ${dl.way==="try"?"СДЭК с примеркой, оплата при получении":({ozon:"Ozon",cdek:"СДЭК",yandex:"Яндекс Доставка"})[dl.service]||"Ozon"}`+(cert?`\nСертификат №: ${cert}`:"")+[["Город",dl.city],["Пункт СДЭК",dl.point],["Получатель",dl.name],["Телефон",phone],["Комментарий",dl.comment]].filter(x=>x[1]).map(x=>`\n${x[0]}: ${x[1]}`).join(""):"";
-  return `Здравствуйте! Хочу оформить заказ с сайта:\n${lines.join("\n")}\nИтого: ${rub(sum)}`+(promo?`\nПромокод: ${promo}`:"")+tr;
+  return `Здравствуйте! Хочу оформить заказ с сайта:\n${lines.join("\n")}\nИтого: ${rub(sum)}`+(activePromo()?`\nПромокод: ${activePromo()}`:"")+tr;
 }
 let agree=false,news=false,cert="";
 const DOPT=[["ozon","Ozon","у дома, в среднем 2–5 дн.","доставка бесплатно",""],["cdektry","СДЭК с примеркой","до 5 украшений","доставка 500 руб.",""]];
@@ -931,7 +931,7 @@ function drawCart(){
   <p class="disc" id="ct-disc" style="margin:0;font-size:14px;color:var(--granat)"></p>
   <p style="font-size:13px;color:var(--muted);margin:0">Доставка по России включена в стоимость.</p>
   <div class="promo"><input id="ct-promo" placeholder="Промокод, если есть" value="${promo.replace(/"/g,"")}" autocomplete="off"></div>
-  <button type="button" class="promo-link" data-gift>Нет промокода? Получите 10% на первый заказ</button>
+  ${cart.some(x=>!bySku[x.sku].cert&&!bySku[x.sku].excludePromo)?'<button type="button" class="promo-link" data-gift>Нет промокода? Получите 10% на первый заказ</button>':''}
   ${PAY?payBlock():`<p style="margin:6px 0 0">Чтобы оформить заказ, отправьте нам список — выберите, где удобнее. Мы подтвердим наличие и пришлём ссылку на оплату.</p>`}
   <div class="msg" id="ct-msg"></div>
   <button type="button" class="copy" id="ct-copy">Скопировать список</button>
@@ -952,8 +952,9 @@ function drawCart(){
   const ag=document.getElementById("ct-agree");if(ag)ag.addEventListener("change",e=>{agree=e.target.checked;upd()});
   const nw=document.getElementById("ct-news");if(nw)nw.addEventListener("change",e=>{news=e.target.checked});
 }
-function discSum(){const d=PROMOS[promo.toUpperCase()]||0;return d?cart.reduce((a,x)=>{const it=bySku[x.sku];return a+x.q*(it.cert?it.price:Math.round(it.price*(1-d)*100)/100)},0):0}
-function upd(){const ds=discSum(),de=document.getElementById("ct-disc");if(de)de.textContent=ds&&PAY?`При оплате на сайте с промокодом: ${rub(ds)}`:"";const m=cartMsg();document.getElementById("ct-msg").textContent=m;document.getElementById("ct-wa").href="https://wa.me/79266159309?text="+encodeURIComponent(m);checkPay()}
+function activePromo(){return cart.some(x=>!bySku[x.sku].cert&&!bySku[x.sku].excludePromo)?promo:""}
+function discSum(){const d=PROMOS[activePromo().toUpperCase()]||0;return d?cart.reduce((a,x)=>{const it=bySku[x.sku];return a+x.q*(it.cert||it.excludePromo?it.price:Math.round(it.price*(1-d)*100)/100)},0):0}
+function upd(){const ds=discSum(),de=document.getElementById("ct-disc");if(de)de.textContent=PROMOS[promo.toUpperCase()]&&cart.some(x=>bySku[x.sku].excludePromo)?(ds?`Промокод применён к остальным украшениям. Итого: ${rub(ds)}`:"На адвент дополнительная скидка не действует."):(ds&&PAY?`При оплате на сайте с промокодом: ${rub(ds)}`:"");const m=cartMsg();document.getElementById("ct-msg").textContent=m;document.getElementById("ct-wa").href="https://wa.me/79266159309?text="+encodeURIComponent(m);checkPay()}
 async function copyMsg(){const m=cartMsg();try{await navigator.clipboard.writeText(m);return true}catch(e){return false}}
 cbody.addEventListener("click",async e=>{
   const t=e.target;
@@ -986,7 +987,7 @@ async function pay(b){
   const txt=b.textContent;b.disabled=true;b.textContent="Переходим к оплате…";
   try{
     const dep=b.dataset.pay==="cdek",dlv=dep?{...dl,service:"cdektry",point:`${dl.pointCode} · ${dl.point}`}:dl;
-    const r=await fetch(PAY,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(dep?{items:[{sku:"CDEK-DEPOSIT",q:1}],cart,promo,email,phone,news,delivery:dlv,mode:"cdek"}:{items:cart,promo,email,phone,news,delivery:dl,mode:b.dataset.pay})});
+    const r=await fetch(PAY,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(dep?{items:[{sku:"CDEK-DEPOSIT",q:1}],cart,promo:activePromo(),email,phone,news,delivery:dlv,mode:"cdek"}:{items:cart,promo:activePromo(),email,phone,news,delivery:dl,mode:b.dataset.pay})});
     const d=await r.json();
     if(!r.ok||!d.url)throw new Error(/CDEK-DEPOSIT/.test(d.error||"")?"Оплата временно недоступна. Напишите нам в мессенджер.":(d.error||"Ошибка"));
     try{localStorage.setItem("memoria-last",JSON.stringify({order:d.order,msg:cartMsg(),total:d.total,op:d.op,ts:Date.now(),delivery:dlv,phone,email,dep,news}))}catch(e){}

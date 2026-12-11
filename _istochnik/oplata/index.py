@@ -119,7 +119,7 @@ def build_order(body, prices):
         it = prices.get(sku)
         if not it:
             raise ValueError("Нет такого украшения: " + sku)
-        price = round(it["price"] * (1 - disc), 2)
+        price = round(it["price"] * (1 - (0 if sku == "MEM-200" else disc)), 2)
         price = int(price) if price == int(price) else price
         items.append({"name": (it["name"] + " " + sku)[:128], "amount": price, "quantity": q,
                       "paymentMethod": "full_payment", "paymentObject": "goods",
@@ -311,6 +311,9 @@ def handler(event, context):
             body["promo"] = ""
         items, skus, total = build_order(body, _prices())
         dep = items[0]["name"].startswith("Доставка СДЭК с примеркой")
+        # Адвент не использует скидку на первый заказ.
+        if promo in PROMO and not any(x.get("sku", "").startswith("MEM-") and x["sku"] != "MEM-200" for x in body.get("items", [])):
+            promo = body["promo"] = ""
     except ValueError as e:
         return _out(400, {"error": str(e)}, origin)
     except Exception as e:
