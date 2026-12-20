@@ -82,9 +82,19 @@ def _cors(origin):
 def _out(code, obj, origin):
     return {"statusCode": code, "headers": _cors(origin), "body": json.dumps(obj, ensure_ascii=False)}
 
+def holiday_rate(body, prices, now=None):
+    """21–25 декабря 2026 включительно, по Москве. Сертификаты и адвент не считаются."""
+    now = time.time() if now is None else now
+    if not 1797800400 <= now < 1798232400:
+        return 0
+    count = sum(int(x.get("q", 0)) for x in body.get("items", [])[:30]
+                if x.get("sku") in prices and x["sku"] != "MEM-200" and not prices[x["sku"]].get("excludePromo"))
+    return .20 if count >= 5 else .15 if count >= 3 else 0
+
+
 def build_order(body, prices):
     """Проверяет корзину и считает суммы по ценам с сайта, а не из браузера."""
-    disc = PROMO.get(str(body.get("promo", "")).strip().upper(), 0)
+    disc = max(holiday_rate(body, prices), PROMO.get(str(body.get("promo", "")).strip().upper(), 0))
     items, skus = [], []
     for x in body.get("items", [])[:30]:
         sku, q = str(x.get("sku", "")), int(x.get("q", 0))
@@ -119,7 +129,7 @@ def build_order(body, prices):
         it = prices.get(sku)
         if not it:
             raise ValueError("Нет такого украшения: " + sku)
-        price = round(it["price"] * (1 - (0 if sku == "MEM-200" else disc)), 2)
+        price = round(it["price"] * (1 - (0 if sku == "MEM-200" or it.get("excludePromo") else disc)), 2)
         price = int(price) if price == int(price) else price
         items.append({"name": (it["name"] + " " + sku)[:128], "amount": price, "quantity": q,
                       "paymentMethod": "full_payment", "paymentObject": "goods",
@@ -309,8 +319,14 @@ def handler(event, context):
             _delivery(body)
         if promo not in PROMO:
             body["promo"] = ""
-        items, skus, total = build_order(body, _prices())
+        prices = _prices()
+        # Автоматическая акция заменяет меньшую скидку по промокоду, а не складывается с ней.
+        if holiday_rate(body, prices) >= PROMO.get(promo, 0):
+            promo = body["promo"] = ""
+        items, skus, total = build_order(body, prices)
         dep = items[0]["name"].startswith("Доставка СДЭК с примеркой")
+        if not dep and "expectedTotal" in body and abs(float(body["expectedTotal"]) - total) > .01:
+            return _out(409, {"error": "Стоимость заказа изменилась. Обновите страницу и проверьте сумму в корзине.", "total": total}, origin)
         # Адвент не использует скидку на первый заказ.
         if promo in PROMO and not any(x.get("sku", "").startswith("MEM-") and x["sku"] != "MEM-200" for x in body.get("items", [])):
             promo = body["promo"] = ""

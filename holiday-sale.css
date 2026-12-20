@@ -1,0 +1,13 @@
+.holiday-banner{display:flex;align-items:center;justify-content:space-between;gap:32px;margin-top:24px;margin-bottom:32px;padding:28px 32px;border:1px solid var(--line);border-left:3px solid var(--granat);background:var(--paper);box-sizing:border-box;font-family:var(--body)}
+.holiday-banner[hidden]{display:none}
+.holiday-date{margin:0 0 8px;color:var(--granat);font-size:14px;letter-spacing:.04em}
+.holiday-banner h2{margin:0 0 14px;font:400 clamp(25px,3vw,36px)/1.2 var(--body);letter-spacing:-.02em;color:var(--ink)}
+.holiday-offer{display:flex;flex-wrap:wrap;gap:8px 26px;margin:0 0 12px;font-size:19px;line-height:1.5}
+.holiday-offer strong{font-weight:500;color:var(--granat);white-space:nowrap}
+.holiday-note{max-width:620px;margin:0;color:var(--muted);font-size:14px;line-height:1.6}
+.holiday-banner .btn{flex-shrink:0;white-space:normal;text-align:center}
+.cart-price-row{display:flex;justify-content:space-between;align-items:baseline;gap:20px;font-size:15px;line-height:1.5}
+.cart-price-row[hidden]{display:none}
+.cart-price-row span:last-child{white-space:nowrap}
+.cart-price-row.discount{color:var(--granat)}
+@media(max-width:760px){.holiday-banner{flex-direction:column;align-items:flex-start;gap:22px;padding:24px 20px;margin-top:20px}.holiday-offer{display:block;font-size:18px}.holiday-offer>span{display:block;margin-top:6px}.cart-price-row{gap:12px}}

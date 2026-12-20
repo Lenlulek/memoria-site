@@ -351,6 +351,8 @@ footer .sup{color:var(--muted);font-size:14px;margin:0 0 12px;max-width:24em}
 .more-link span{transition:margin .2s}.more-link:hover span{margin-left:4px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
+<link rel="stylesheet" href="/holiday-sale.css?v=1">
+<script src="/holiday-sale.js?v=1"></script>
 </head>
 <body>
 
@@ -753,18 +755,20 @@ const fullName=it=>(it.nm?`«${it.nm}», `:"")+lc(it.name);
 function cartMsg(){
   const lines=cart.map((x,k)=>{const it=bySku[x.sku];return `${k+1}. ${it.cert?it.name:fullName(it)+" ("+it.sku+")"} — ${x.q} шт. × ${rub(it.price)}`});
   const sum=cart.reduce((a,x)=>a+x.q*bySku[x.sku].price,0);
-  return `Здравствуйте! Хочу оформить заказ с сайта:\n${lines.join("\n")}\nИтого: ${rub(sum)}`+(activePromo()?`\nПромокод: ${activePromo()}`:"");
+  return `Здравствуйте! Хочу оформить заказ с сайта:\n${lines.join("\n")}\n${totals.discount?`До скидки: ${rub(totals.before)}\nСкидка ${Math.round(totals.rate*100)}%: −${rub(totals.discount)}\n`:""}Итого: ${rub(sum)}`+(activePromo()?`\nПромокод: ${activePromo()}`:"");
 }
 function drawCart(){
   if(!cart.length){cbody.innerHTML='<p style="margin:8px 0 4px">Корзина пока пуста. Добавьте украшения кнопкой «В корзину».</p>';return}
   const sum=cart.reduce((a,x)=>a+x.q*bySku[x.sku].price,0);
   cbody.innerHTML=`<ul class="cl">${cart.map(x=>{const it=bySku[x.sku];return `<li><img src="${it.th||it.photos[0]}" alt=""><div class="t">${it.nm?"«"+it.nm+"» ":""}${it.name}<small>${it.cert?"":it.sku+" · "}${rub(it.price)}</small></div>
   <div class="qty"><button type="button" data-m="${x.sku}" aria-label="Меньше">−</button><span>${x.q}</span><button type="button" data-p="${x.sku}" aria-label="Больше">+</button><button type="button" class="rm" data-r="${x.sku}">убрать</button></div></li>`}).join("")}</ul>
-  <div class="tot"><span>Итого</span><b>${rub(sum)}</b></div>
+  <div class="cart-price-row" id="ct-before" hidden><span>Товары до скидки</span><span id="ct-before-sum"></span></div>
+  <div class="cart-price-row discount" id="ct-discount-row" hidden><span id="ct-discount-label"></span><span id="ct-discount-sum"></span></div>
+  <div class="tot"><span>Итого к оплате</span><b id="ct-total">${rub(sum)}</b></div>
   <p class="disc" id="ct-disc" style="margin:0;font-size:14px;color:var(--granat)"></p>
   <p style="font-size:13px;color:var(--muted);margin:0">Доставка по России включена в стоимость.</p>
   <div class="promo"><input id="ct-promo" placeholder="Промокод, если есть" value="${promo.replace(/"/g,"")}" autocomplete="off"></div>
-  ${cart.some(x=>!bySku[x.sku].cert&&!bySku[x.sku].excludePromo)?'<button type="button" class="promo-link" data-gift>Нет промокода? Получите 10% на первый заказ</button>':''}
+  ${!checkoutTotals().campaignRate&&cart.some(x=>!bySku[x.sku].cert&&!bySku[x.sku].excludePromo)?'<button type="button" class="promo-link" data-gift>Нет промокода? Получите 10% на первый заказ</button>':''}
   ${PAY?`<div class="pay"><b style="font-weight:500">Оформить и оплатить на сайте</b>
     <span class="lbl">Доставка до пункта выдачи</span>
     <div class="chips" role="group" aria-label="Служба доставки" id="ct-svc">${[["ozon","Ozon ★ рекомендуем"],["cdek","СДЭК"],["yandex","Яндекс"]].map(([k,t])=>`<button type="button" class="chip" data-svc="${k}" aria-pressed="${dl.service===k}">${t}</button>`).join("")}</div>
@@ -794,9 +798,17 @@ function drawCart(){
   cbody.querySelectorAll("[data-k]").forEach(i=>i.addEventListener("input",e=>{dl[i.dataset.k]=e.target.value.trim();saveDl()}));
   const em=document.getElementById("ct-email");if(em)em.addEventListener("input",e=>{email=e.target.value.trim();try{localStorage.setItem("memoria-email",email)}catch(_){}});
 }
-function activePromo(){return cart.some(x=>!bySku[x.sku].cert&&!bySku[x.sku].excludePromo)?promo:""}
-function discSum(){const d=PROMOS[activePromo().toUpperCase()]||0;return d?cart.reduce((a,x)=>{const it=bySku[x.sku];return a+x.q*(it.cert||it.excludePromo?it.price:Math.round(it.price*(1-d)*100)/100)},0):0}
-function upd(){const ds=discSum(),de=document.getElementById("ct-disc");if(de)de.textContent=PROMOS[promo.toUpperCase()]&&cart.some(x=>bySku[x.sku].excludePromo)?(ds?`Промокод применён к остальным украшениям. Итого: ${rub(ds)}`:"На адвент дополнительная скидка не действует."):(ds&&PAY?`При оплате на сайте с промокодом: ${rub(ds)}`:"");const m=cartMsg();document.getElementById("ct-msg").textContent=m;document.getElementById("ct-wa").href="https://wa.me/79266159309?text="+encodeURIComponent(m)}
+function checkoutTotals(){return memoriaHoliday.totals(cart,bySku,PROMOS[promo.toUpperCase()]||0)}
+function activePromo(){const s=checkoutTotals();return s.campaignRate>=s.rate||!cart.some(x=>memoriaHoliday.eligible(bySku[x.sku]))?"":promo}
+function discSum(){const s=checkoutTotals();return s.discount?s.total:0}
+function upd(){
+  const s=checkoutTotals(),before=document.getElementById("ct-before"),discount=document.getElementById("ct-discount-row"),de=document.getElementById("ct-disc");
+  if(before){before.hidden=!s.discount;document.getElementById("ct-before-sum").textContent=rub(s.before)}
+  if(discount){discount.hidden=!s.discount;document.getElementById("ct-discount-label").textContent=(s.campaignRate?"Предновогодняя скидка ":"Скидка по промокоду ")+Math.round(s.rate*100)+"%";document.getElementById("ct-discount-sum").textContent="−"+rub(s.discount)}
+  const total=document.getElementById("ct-total");if(total)total.textContent=rub(s.total);
+  if(de)de.textContent=s.campaignRate?(PROMOS[promo.toUpperCase()]?"Скидки не суммируются: применена более выгодная скидка по акции.":""):(PROMOS[promo.toUpperCase()]&&cart.some(x=>bySku[x.sku].excludePromo)&&!s.discount?"На адвент дополнительная скидка не действует.":"");
+  const m=cartMsg();document.getElementById("ct-msg").textContent=m;document.getElementById("ct-wa").href="https://wa.me/79266159309?text="+encodeURIComponent(m);checkPay()
+}
 async function copyMsg(){const m=cartMsg();try{await navigator.clipboard.writeText(m);return true}catch(e){return false}}
 cbody.addEventListener("click",async e=>{
   const t=e.target;
