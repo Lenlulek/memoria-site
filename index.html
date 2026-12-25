@@ -932,13 +932,32 @@ function payBlock(){
     <input id="ct-cert" placeholder="Номер сертификата, если есть" value="${esc(cert)}" autocomplete="off">
     <label class="cb"><input type="checkbox" id="ct-agree" ${agree?"checked":""}><span>Даю <a href="/soglasie/" target="_blank" rel="noopener" style="color:inherit">согласие на обработку персональных данных</a> и принимаю условия <a href="/oferta/" target="_blank" rel="noopener" style="color:inherit">оферты</a></span></label>
     <label class="cb"><input type="checkbox" id="ct-news" ${news?"checked":""}><span>Хочу получать новости MEMORIA</span></label>
-    <button type="button" class="btn" data-pay="${tr?"cdek":"card"}" data-lbl="${tr?"Оплатить доставку 500 руб.":"Оплатить онлайн"}" disabled>Заполните все поля</button>
+    <button type="button" class="btn" data-pay="${tr?"cdek":"card"}" data-lbl="${tr?"Оплатить доставку 500 руб.":"Оплатить онлайн"}">${tr?"Оплатить доставку 500 руб.":"Оплатить онлайн"}</button>
     <p style="font-size:12px;color:var(--muted);margin:0">Картой или по СБП через защищённую страницу Точка Банка. Отправим за 1–3 рабочих дня${k==="ozon"?", заказ появится в вашем приложении Ozon.":" и пришлём трек-номер."}</p>
-    <p class="err" id="ct-err" hidden></p></div>
+    <p class="err" id="ct-err" role="alert" hidden></p></div>
   <p style="margin:6px 0 0">${cert?"С сертификатом оформим заказ вручную: отправьте нам список в мессенджер, мы вычтем сумму сертификата и пришлём ссылку на остаток.":"Или отправьте нам список в мессенджер:"}</p>`;
 }
-function okForm(){if(dl.way==="try"&&(!dl.pointCode||cart.reduce((a,x)=>a+x.q,0)>5))return false;return dl.name&&dl.city&&dl.point&&phone.replace(/\D/g,"").length>=10&&/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)&&agree}
-function checkPay(){const b=cbody.querySelector("[data-pay]");if(!b)return;const ok=okForm()&&!cert;b.disabled=!ok;b.textContent=cert?"С сертификатом — через мессенджер ниже":ok?b.dataset.lbl:"Заполните все поля"}
+let paying=false;
+function syncCheckoutForm(){
+  cbody.querySelectorAll("[data-k]").forEach(i=>{dl[i.dataset.k]=i.value.trim()});
+  const ph=document.getElementById("ct-phone"),em=document.getElementById("ct-email"),ce=document.getElementById("ct-cert"),ag=document.getElementById("ct-agree"),nw=document.getElementById("ct-news");
+  if(ph)phone=ph.value.trim();if(em)email=em.value.trim();if(ce)cert=ce.value.trim();if(ag)agree=ag.checked;if(nw)news=nw.checked;
+  saveDl();try{localStorage.setItem("memoria-email",email)}catch(_){}
+}
+function checkoutIssue(){
+  if(!dl.name)return ['[data-k="name"]',"Укажите имя и фамилию получателя."];
+  if(phone.replace(/\D/g,"").length<10)return ["#ct-phone","Укажите телефон получателя."];
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))return ["#ct-email","Проверьте почту для чека: например, name@mail.ru."];
+  if(!dl.city)return ['[data-k="city"]',"Укажите город доставки."];
+  if(dl.way==="try"&&!dl.pointCode)return ["[data-cdek-points] button","Выберите пункт СДЭК через кнопку «Найти пункты СДЭК»."];
+  if(!dl.point)return ['[data-k="point"]',"Укажите адрес пункта выдачи Ozon."];
+  if(dl.way==="try"&&cart.reduce((a,x)=>a+x.q,0)>5)return ['[data-dk="ozon"]',"Для примерки можно заказать до 5 украшений. Уберите лишние или выберите Ozon."];
+  if(cert)return ["#ct-cert","С сертификатом оформим заказ через мессенджер ниже."];
+  if(!agree)return ["#ct-agree","Отметьте согласие на обработку данных и условия оферты."];
+  return null;
+}
+function okForm(){syncCheckoutForm();return !checkoutIssue()}
+function checkPay(){const b=cbody.querySelector("[data-pay]");if(!b)return;syncCheckoutForm();b.disabled=paying||!!cert;b.textContent=paying?"Переходим к оплате…":cert?"С сертификатом — через мессенджер ниже":b.dataset.lbl}
 function drawCart(){
   if(!cart.length){cbody.innerHTML='<p style="margin:8px 0 4px">Корзина пока пуста. Добавьте украшения кнопкой «В корзину».</p>';return}
   const sum=cart.reduce((a,x)=>a+x.q*bySku[x.sku].price,0);
@@ -983,7 +1002,9 @@ function upd(){
   const m=cartMsg();document.getElementById("ct-msg").textContent=m;document.getElementById("ct-wa").href="https://wa.me/79266159309?text="+encodeURIComponent(m);checkPay()
 }
 async function copyMsg(){const m=cartMsg();try{await navigator.clipboard.writeText(m);return true}catch(e){return false}}
+cbody.addEventListener("change",()=>upd());
 cbody.addEventListener("click",async e=>{
+  syncCheckoutForm();
   const t=e.target;
   if(t.dataset.p){cart.find(c=>c.sku===t.dataset.p).q++}
   else if(t.dataset.m){const x=cart.find(c=>c.sku===t.dataset.m);x.q--;if(x.q<1)cart=cart.filter(c=>c!==x)}
@@ -1005,13 +1026,13 @@ cnt();
 
 
 async function pay(b){
+  if(paying)return;
+  syncCheckoutForm();
   const err=document.getElementById("ct-err");err.hidden=true;
-  const need=[["city","Укажите город."],["point","Укажите адрес пункта выдачи."],["name","Укажите имя и фамилию получателя."]];
-  for(const [k,t] of need){if(!dl[k]){err.textContent=t;err.hidden=false;cbody.querySelector(`[data-k="${k}"]`)?.focus();return}}
-  if(phone.replace(/\D/g,"").length<10){err.textContent="Укажите телефон получателя.";err.hidden=false;document.getElementById("ct-phone").focus();return}
-  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){err.textContent="Укажите почту: туда придёт чек.";err.hidden=false;document.getElementById("ct-email").focus();return}
-  if(!agree){err.textContent="Отметьте согласие на обработку данных.";err.hidden=false;return}
-  const txt=b.textContent;b.disabled=true;b.textContent="Переходим к оплате…";
+  cbody.querySelectorAll('[aria-invalid="true"]').forEach(i=>i.removeAttribute("aria-invalid"));
+  const issue=checkoutIssue();
+  if(issue){err.textContent=issue[1];err.hidden=false;const field=cbody.querySelector(issue[0]);if(field){field.setAttribute("aria-invalid","true");field.focus()}return}
+  paying=true;checkPay();
   try{
     const dep=b.dataset.pay==="cdek",dlv=dep?{...dl,service:"cdektry",point:`${dl.pointCode} · ${dl.point}`}:dl;
     const r=await fetch(PAY,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(dep?{items:[{sku:"CDEK-DEPOSIT",q:1}],cart,promo:activePromo(),email,phone,news,delivery:dlv,mode:"cdek"}:{items:cart,promo:activePromo(),expectedTotal:checkoutTotals().total,email,phone,news,delivery:dl,mode:b.dataset.pay})});
@@ -1019,7 +1040,7 @@ async function pay(b){
     if(!r.ok||!d.url)throw new Error(/CDEK-DEPOSIT/.test(d.error||"")?"Оплата временно недоступна. Напишите нам в мессенджер.":(d.error||"Ошибка"));
     try{localStorage.setItem("memoria-last",JSON.stringify({order:d.order,msg:cartMsg(),total:d.total,op:d.op,ts:Date.now(),delivery:dlv,phone,email,dep,news}))}catch(e){}
     location.href=d.url;
-  }catch(e){err.textContent=e.message&&e.message!=="Failed to fetch"?e.message:"Не получилось открыть оплату. Напишите нам в мессенджер.";err.hidden=false;b.disabled=false;b.textContent=txt}
+  }catch(e){err.textContent=e.message&&e.message!=="Failed to fetch"?e.message:"Не получилось открыть оплату. Напишите нам в мессенджер.";err.hidden=false;paying=false;checkPay()}
 }
 function notifyBody(last){return JSON.stringify({action:"notify",operationId:last.op,delivery:last.delivery,phone:last.phone,email:last.email,news:!!last.news,lines:(last.msg||"").split("\n").slice(1).join("\n")})}
 function getLast(){try{return JSON.parse(localStorage.getItem("memoria-last")||"{}")}catch(e){return {}}}
