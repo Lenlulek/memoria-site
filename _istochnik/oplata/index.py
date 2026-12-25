@@ -62,7 +62,9 @@ def _record(conn, op):
     head, raw = next(x for x in data if isinstance(x, tuple))
     message = email.message_from_bytes(raw)
     record = json.loads(message.get_payload(decode=True).decode("utf-8"))
-    flags = set(imaplib.ParseFlags(head))
+    # FLAGS может идти после тела письма, отдельным элементом ответа imaplib.
+    metadata = b" ".join(part[0] if isinstance(part, tuple) else part for part in data if isinstance(part, (tuple, bytes)))
+    flags = set(imaplib.ParseFlags(metadata))
     return uid, record, flags
 
 def _save_record(conn, record):
@@ -315,7 +317,7 @@ def _send_notification(body, o, conn, uid, flags):
         "да, согласна получать" if body.get("news") is True else "нет",
         SERVICES.get(d.get("service"), "Ozon"), _clean(d.get("city"), 100), _clean(d.get("point"), 300),
         _clean(d.get("comment"), 300), _lines(body.get("lines")))
-    res = {"paid": True}
+    res = {"paid": True, "skipped": []}
     buyer = _clean(body.get("email"), 100)
     num = re.search(r"Заказ (\S+)", purpose)
     num = num.group(1) if num else ""
@@ -347,8 +349,10 @@ def _send_notification(body, o, conn, uid, flags):
                                           "service": sv, "amount": amount})))
     for name, fn in jobs:
         flag = "MemoriaSent_" + name
-        if flag.encode() in flags:
+        # IMAP keywords регистронезависимы; Яндекс может нормализовать регистр.
+        if flag.lower().encode() in {x.lower() for x in flags}:
             res[name] = "ok"
+            res["skipped"].append(name)
             continue
         try:
             res[name] = fn()

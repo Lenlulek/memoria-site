@@ -10,6 +10,23 @@ ORDER = {'operationId': OP, 'email':'buyer@example.com', 'phone':'+79990000000',
 BANK = {'status':'APPROVED','purpose':'Заказ TEST с сайта MEMORIA: MEM-009 x3','amount':4335}
 
 class Notifications(unittest.TestCase):
+    def test_flags_after_message_literal_are_read(self):
+        from email.mime.text import MIMEText
+        raw=MIMEText(json.dumps(ORDER),'plain','utf-8').as_bytes()
+        conn=MagicMock()
+        conn.uid.side_effect=[('OK',[b'42']),('OK',[(b'1 (UID 42 BODY[] {123}',raw),b' FLAGS (\\Seen MemoriaSent_mail))'])]
+        uid,record,flags=payments._record(conn,OP)
+        self.assertIn(b'MemoriaSent_mail',flags)
+        self.assertEqual(uid,b'42')
+
+    def test_imap_keywords_are_case_insensitive(self):
+        flags={b'MEMORIASENT_MAIL',b'memoriasent_client',b'MemoriaSent_Sheet'}
+        with patch.object(payments,'_mail') as mail,patch.object(payments,'_sheet') as sheet,patch.object(payments,'_mark'):
+            result=payments._send_notification(ORDER,BANK,MagicMock(),b'42',flags)
+        self.assertTrue(result['complete'])
+        mail.assert_not_called()
+        sheet.assert_not_called()
+
     def test_fresh_record_is_found_before_yandex_search_indexes_it(self):
         from email.mime.text import MIMEText
         msg=MIMEText(json.dumps(ORDER),'plain','utf-8').as_bytes()
