@@ -1040,21 +1040,22 @@ function showPaid(ok,last){
 (function(){const q=new URLSearchParams(location.search).get("oplata");if(!q)return;
   history.replaceState(null,"",location.pathname+location.hash);
   const last=getLast(), ok=q==="ok";
-  if(ok&&last.op){fetch(PAY,{method:"POST",headers:{"Content-Type":"application/json"},body:notifyBody(last)}).catch(()=>{});dropOp(last)}
+  // Отправку подтверждает сервер; сохраняем операцию для повторной проверки.
   showPaid(ok,last);
 })();
 /* покупательница вернулась кнопкой «Назад», минуя страницу «оплата прошла»: спрашиваем Точку сами */
-let checking=false;
+let checking=false,notifyAttempts=0,notifyTimer;
+function retryPaid(){clearTimeout(notifyTimer);if(notifyAttempts<5)notifyTimer=setTimeout(checkPaid,Math.min(60000,2000*2**notifyAttempts++))}
 async function checkPaid(){
   if(checking||!PAY||new URLSearchParams(location.search).get("oplata"))return;
   const last=getLast();if(!last.op)return;
-  if(last.ts&&Date.now()-last.ts>864e5){dropOp(last);return}
+  if(last.ts&&Date.now()-last.ts>8*864e5){dropOp(last);return}
   checking=true;
   try{const r=await fetch(PAY,{method:"POST",headers:{"Content-Type":"application/json"},body:notifyBody(last)});const d=await r.json();
     const cur=getLast();
-    if(d.paid===true){if(cur.op===last.op){dropOp(cur);showPaid(true,cur)}}
+    if(d.paid===true&&cur.op===last.op){showPaid(true,cur);if(d.complete===true)dropOp(cur);else retryPaid()}
     else if(d.paid===false&&!last.ts&&cur.op===last.op)dropOp(cur);
-  }catch(e){}finally{checking=false}
+  }catch(e){retryPaid()}finally{checking=false}
 }
 checkPaid();
 window.addEventListener("pageshow",e=>{if(e.persisted)checkPaid()});

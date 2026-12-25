@@ -50,7 +50,7 @@ class HolidaySaleTests(unittest.TestCase):
         body={'items':[{'sku':'MEM-009','q':5},{'sku':'MEM-200','q':1}], 'promo':'MEMORIA10',
               'expectedTotal':19590,'email':'buyer@example.com','phone':'+79990000000'}
         event={'httpMethod':'POST','headers':{'origin':payments.SITE},'body':json.dumps(body)}
-        with patch.object(payments.time,'time',return_value=START), patch.object(payments,'_prices',return_value=PRICES), patch.object(payments,'_ids',return_value=('TEST','TEST')), patch.object(payments,'_promo_used') as used, patch.object(payments,'_req',side_effect=bank):
+        with patch.object(payments.time,'time',return_value=START), patch.object(payments,'_prices',return_value=PRICES), patch.object(payments,'_ids',return_value=('TEST','TEST')), patch.object(payments,'_promo_used') as used, patch.object(payments,'_req',side_effect=bank), patch.object(payments,'_queue_order') as queued:
             result=payments.handler(event,None)
         self.assertEqual(result['statusCode'],200)
         used.assert_not_called()
@@ -58,6 +58,7 @@ class HolidaySaleTests(unittest.TestCase):
         self.assertEqual(captured[0]['Items'][0]['amount'],1320)
         self.assertEqual(captured[0]['Items'][1]['amount'],12990)
         self.assertNotIn('промокод',captured[0]['purpose'])
+        self.assertEqual(queued.call_args[0][0]['email'],body['email'])
 
     def test_expired_quote_requires_review_before_bank_payment(self):
         body={'items':[{'sku':'MEM-009','q':3}],'expectedTotal':4207.5,'email':'buyer@example.com','phone':'+79990000000'}

@@ -3,7 +3,7 @@
 #   MAIL_USER и MAIL_PASS (почта Яндекса для писем о заказах, пароль приложения),
 #   SHEET_URL (адрес скрипта Google Таблицы для листа «ЗАКАЗЫ», необязательно),
 #   CUSTOMER_CODE и MERCHANT_ID (необязательно: если пусто, узнаём сами).
-import json, os, re, time, hashlib, smtplib, urllib.request, urllib.error, urllib.parse
+import json, os, re, time, hashlib, smtplib, imaplib, email, threading, urllib.request, urllib.error, urllib.parse
 from email.mime.text import MIMEText
 from email.header import Header
 from email.utils import formataddr
@@ -15,6 +15,79 @@ PROMO = {"MEMORIA10": 0.10}          # скидка только на украш
 MIN_CERT, MAX_CERT = 1000, 100000
 CDEK_DEPOSIT = 500                  # предоплата доставки для «СДЭК с примеркой»
 _cache = {}
+ORDER_MAILBOX = "MEMORIA.Service"
+_notify_lock = threading.Lock()
+
+def _mailbox():
+    """Надёжная очередь в том же ящике Эллы; контакты не попадают в логи/таблицу."""
+    conn = imaplib.IMAP4_SSL("imap.yandex.ru", 993, timeout=12)
+    conn.login(os.environ["MAIL_USER"].strip(), os.environ["MAIL_PASS"].strip())
+    status, _ = conn.select(ORDER_MAILBOX)
+    if status != "OK":
+        conn.create(ORDER_MAILBOX)
+        status, _ = conn.select(ORDER_MAILBOX)
+    if status != "OK":
+        conn.logout()
+        raise RuntimeError("Очередь уведомлений недоступна")
+    return conn
+
+def _record(conn, op):
+    status, data = conn.uid("SEARCH", None, "HEADER", "X-Memoria-Operation", op)
+    if status != "OK":
+        raise RuntimeError("Не удалось прочитать очередь")
+    ids = data[0].split()
+    if not ids:
+        # Яндекс индексирует поиск по заголовкам с задержкой после APPEND.
+        # Читаем заголовки напрямую, чтобы не создать дубликат и не потерять новый заказ.
+        status, data = conn.uid("SEARCH", None, "ALL")
+        if status != "OK":
+            raise RuntimeError("Не удалось прочитать очередь")
+        recent = data[0].split()[-500:]
+        if not recent:
+            return None, None, set()
+        status, parts = conn.uid("FETCH", b",".join(recent), "(UID BODY.PEEK[HEADER.FIELDS (X-Memoria-Operation)])")
+        if status != "OK":
+            raise RuntimeError("Не удалось прочитать заголовки заказов")
+        for part in parts:
+            if isinstance(part, tuple) and email.message_from_bytes(part[1]).get("X-Memoria-Operation") == op:
+                match = re.search(rb"UID (\d+)", part[0])
+                if match:
+                    ids.append(match.group(1))
+        if not ids:
+            return None, None, set()
+    uid = ids[-1]
+    status, data = conn.uid("FETCH", uid, "(BODY.PEEK[] FLAGS)")
+    if status != "OK":
+        raise RuntimeError("Не удалось прочитать заказ")
+    head, raw = next(x for x in data if isinstance(x, tuple))
+    message = email.message_from_bytes(raw)
+    record = json.loads(message.get_payload(decode=True).decode("utf-8"))
+    flags = set(imaplib.ParseFlags(head))
+    return uid, record, flags
+
+def _save_record(conn, record):
+    message = MIMEText(json.dumps(record, ensure_ascii=False), "plain", "utf-8")
+    message["Subject"] = "MEMORIA service order " + record["operationId"]
+    message["X-Memoria-Operation"] = record["operationId"]
+    status, _ = conn.append(ORDER_MAILBOX, "(\\Seen)", imaplib.Time2Internaldate(time.time()), message.as_bytes())
+    if status != "OK":
+        raise RuntimeError("Не удалось сохранить заказ")
+
+def _mark(conn, uid, flag):
+    status, _ = conn.uid("STORE", uid, "+FLAGS.SILENT", "(" + flag + ")")
+    if status != "OK":
+        raise RuntimeError("Не удалось сохранить результат уведомления")
+
+def _queue_order(record):
+    conn = _mailbox()
+    try:
+        _save_record(conn, record)
+    finally:
+        conn.logout()
+
+def _operation(op):
+    o = _req(API + "/acquiring/v1.0/payments/" + op)["Data"]
+    return (o.get("Operation") or [o])[0] if isinstance(o, dict) else o
 
 def _req(url, data=None, auth=True):
     h = {"Content-Type": "application/json", "Accept": "application/json"}
@@ -141,7 +214,7 @@ def build_order(body, prices):
     total = int(total) if total == int(total) else total
     return items, skus, total
 
-SERVICES = {"ozon": "Ozon", "cdek": "СДЭК", "yandex": "Яндекс Доставка", "cdektry": "СДЭК с примеркой"}
+SERVICES = {"ozon": "Ozon", "cdek": "СДЭК", "yandex": "Яндекс Доставка", "cdektry": "СДЭК с примеркой", "unknown": "не передана"}
 
 def _clean(v, n=200):
     return re.sub(r"[\x00-\x1f<>]", " ", str(v or "")).strip()[:n]
@@ -208,15 +281,30 @@ def _sheet_items(purpose):
     return out
 
 def _notify(body):
-    """Покупатель вернулся с оплаты: проверяем в Точке, что заказ оплачен, и сообщаем Элле."""
+    """Банк подтверждает оплату; источник контактов — сохранённый сервером заказ."""
     op = re.sub(r"[^0-9a-fA-F-]", "", str(body.get("operationId", "")))[:64]
     if not op:
         raise ValueError("нет номера операции")
-    o = _req(API + "/acquiring/v1.0/payments/" + op)["Data"]
-    o = (o.get("Operation") or [o])[0] if isinstance(o, dict) else o
+    o = _operation(op)
     status = str(o.get("status", "")).upper()
     if status not in ("APPROVED", "AUTHORIZED", "PAID"):
         return {"paid": False, "status": status}
+    with _notify_lock:
+        conn = _mailbox()
+        try:
+            uid, saved, flags = _record(conn, op)
+            if saved is None:
+                # Совместимость с покупками, созданными до появления серверной очереди.
+                saved = {k: body.get(k) for k in ("delivery", "phone", "email", "news", "lines", "ownerOnly")}
+                saved.update(operationId=op, created=time.time())
+                _save_record(conn, saved)
+                uid, saved, flags = _record(conn, op)
+            return _send_notification(saved, o, conn, uid, flags)
+        finally:
+            conn.logout()
+
+def _send_notification(body, o, conn, uid, flags):
+    op = body["operationId"]
     purpose, amount = o.get("purpose", ""), o.get("amount", "")
     d = body.get("delivery") or {}
     phone = _clean(body.get("phone"), 30)
@@ -251,18 +339,65 @@ def _notify(body):
                   "Если есть вопросы, ответьте на это письмо или напишите нам в Telegram, MAX или WhatsApp по номеру +7 926 615-93-09.\n\nMEMORIA\nmemoria-jewelry.ru\n") % (
             (", " + _clean(d.get("name"), 100).split(" ")[0]) if _clean(d.get("name"), 100) else "", num,
             _lines(body.get("lines")), amount, _clean(d.get("city"), 100), _clean(d.get("point"), 300))
-    jobs = [("tg", lambda: _tg(short)), ("mail", lambda: _mail(("Новый заказ СДЭК с примеркой, доставка %s руб. оплачена" if dep else "Новый заказ с сайта MEMORIA: %s руб.") % amount, full))]
-    if re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", buyer):
+    jobs = [("mail", lambda: _mail(("Новый заказ MEMORIA: СДЭК с примеркой, доставка %s руб. оплачена" if dep else "Новый заказ с сайта MEMORIA: %s руб.") % amount, full))]
+    if not body.get("ownerOnly") and re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", buyer):
         jobs.append(("client", lambda: _mail("Ваш заказ № %s в MEMORIA принят" % num, client, buyer)))
-    if not dep:
+    if not dep and not body.get("ownerOnly"):
       jobs.append(("sheet", lambda: _sheet({"order": num, "items": _sheet_items(purpose), "promo": " промокод" in purpose,
                                           "service": sv, "amount": amount})))
     for name, fn in jobs:
+        flag = "MemoriaSent_" + name
+        if flag.encode() in flags:
+            res[name] = "ok"
+            continue
         try:
             res[name] = fn()
+            if str(res[name]).startswith("error") or (name == "mail" and res[name] != "ok"):
+                raise RuntimeError("Отправка не подтверждена")
+            _mark(conn, uid, flag)
         except Exception as e:
             print("NOTIFY", name, repr(e)); res[name] = "error: %s" % e
+    res["complete"] = all(not str(res.get(name, "error")).startswith("error") for name, _ in jobs)
+    if res["complete"]:
+        _mark(conn, uid, "MemoriaComplete")
+        _mark(conn, uid, "\\Seen")
+    print("NOTIFY RESULT", op, json.dumps({k: v for k, v in res.items() if k != "sheet"}))
     return res
+
+def _reconcile():
+    """Таймер проверяет сохранённые заказы, даже если покупатель закрыл сайт."""
+    started = time.monotonic()
+    conn = _mailbox()
+    try:
+        status, data = conn.uid("SEARCH", None, "UNKEYWORD", "MemoriaComplete")
+        if status != "OK":
+            raise RuntimeError("Не удалось прочитать очередь")
+        pending = []
+        for uid in data[0].split()[-100:]:
+            status, parts = conn.uid("FETCH", uid, "(BODY.PEEK[])")
+            if status != "OK":
+                continue
+            raw = next(x[1] for x in parts if isinstance(x, tuple))
+            record = json.loads(email.message_from_bytes(raw).get_payload(decode=True).decode("utf-8"))
+            # Ссылки живут неделю. Старые неоплаченные записи остаются в ящике, но больше не опрашиваются.
+            if time.time() - record.get("created", time.time()) > 8 * 86400:
+                _mark(conn, uid, "MemoriaComplete")
+                _mark(conn, uid, "\\Seen")
+                continue
+            pending.append(record["operationId"])
+    finally:
+        conn.logout()
+    checked = 0
+    for op in pending:
+        if time.monotonic() - started > 45:
+            break
+        try:
+            _notify({"operationId": op})
+            checked += 1
+        except Exception as e:
+            print("RECONCILE ERROR", op, type(e).__name__)
+    print("RECONCILE", checked, "pending", len(pending))
+    return {"checked": checked, "pending": len(pending)}
 
 def _tg_setup():
     tok = os.environ.get("TG_TOKEN", "").strip()
@@ -276,6 +411,9 @@ def _tg_setup():
     return {"chats": chats}
 
 def handler(event, context):
+    if not event.get("httpMethod"):
+        if event.get("messages"):
+            return _reconcile()
     h = {k.lower(): v for k, v in (event.get("headers") or {}).items()}
     origin = h.get("origin", "")
     if event.get("httpMethod") == "OPTIONS":
@@ -292,6 +430,7 @@ def handler(event, context):
             try:
                 return _out(200, _notify(body), origin)
             except Exception as e:
+                import traceback; traceback.print_exc()
                 print("NOTIFY ERROR", repr(e))
                 return _out(200, {"paid": None, "error": str(e)[:300]}, origin)
         if action == "testsheet":
@@ -363,6 +502,13 @@ def handler(event, context):
             data["paymentMode"] = ["card"]
             r = _req(API + "/acquiring/v1.0/payments_with_receipt", {"Data": data})["Data"]
         print("ORDER", order, total, r.get("operationId"))
+        record = {"operationId": r["operationId"], "created": time.time(),
+                  "delivery": body.get("delivery"), "phone": _clean(body.get("phone"), 30),
+                  "email": email, "news": body.get("news") is True,
+                  "lines": "\n".join("%s × %s — %s руб." % (it["name"], it["quantity"], it["amount"] * it["quantity"]) for it in items)}
+        if dep:
+            record["lines"] = "\n".join(skus) + "\nДоставка СДЭК с примеркой: 500 руб."
+        _queue_order(record)
         return _out(200, {"url": r["paymentLink"], "order": order, "total": total, "op": r.get("operationId")}, origin)
     except Exception as e:
         print("PAY ERROR", repr(e))
